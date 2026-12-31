@@ -28,6 +28,7 @@ class ProposalFields(BaseModel):
     price: Optional[float] = Field(None, ge=0)
     currency: Optional[str] = Field(None, min_length=3, max_length=3)
     notes: Optional[str] = Field(None, max_length=5000)
+    revision: Optional[str] = Field(None, max_length=64)
 
 
 def now() -> str:
@@ -140,6 +141,8 @@ async def list_versions(owner_id: str, pid: str) -> list:
 
 async def update_proposal(owner_id: str, pid: str, data: dict, publish: bool = False, source: str = "Editor") -> dict:
     p = await get_owned(owner_id, pid)
+    if data.get("revision") and data["revision"] != p["updated_at"]:
+        raise HTTPException(409, "This proposal changed while you were editing. Reload to see the latest version.")
     changes = {k: v for k, v in clean_changes(data).items() if p.get(k) != v}
     if p["status"] == ACCEPTED and changes:
         raise HTTPException(409, "This proposal has been accepted and its content is locked")

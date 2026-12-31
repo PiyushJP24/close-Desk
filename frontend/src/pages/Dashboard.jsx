@@ -11,7 +11,7 @@ const isOpen = (p) => ["Sent", "Viewed", "Changes Requested"].includes(p.status)
 const needsFollowUp = (p) =>
   p.status === "Changes Requested" || p.payment?.status === "Overdue" ||
   (["Sent", "Viewed"].includes(p.status) && Date.now() - new Date(p.last_activity_at).getTime() > STALE_MS);
-const isUnpaid = (p) => p.status === "Accepted" && p.payment?.status !== "Paid";
+const isUnpaid = (p) => p.status === "Accepted" && ["Unpaid", "Overdue"].includes(p.payment?.status);
 
 const SummaryCard = ({ label, value, sub, testId, accent }) => (
   <div data-testid={testId} className="rise rounded-md border border-[#E4E1D8] bg-white p-5">
@@ -30,7 +30,7 @@ const Summary = ({ items }) => {
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <SummaryCard testId="summary-pipeline" label="Pipeline" value={sumByCurrency(open)} sub={plural(open.length, "open proposal")} />
       <SummaryCard testId="summary-accepted" label="Accepted" value={sumByCurrency(acc)} sub={`${plural(acc.length, "proposal")} signed off`} accent="#2F6B45" />
-      <SummaryCard testId="summary-unpaid" label="Unpaid" value={sumByCurrency(unpaid)} sub={`${plural(unpaid.length, "proposal")} awaiting payment`} />
+      <SummaryCard testId="summary-unpaid" label="Unpaid" value={sumByCurrency(unpaid.map((p) => ({ currency: p.payment.currency, price: p.payment.amount })))} sub={`${plural(unpaid.length, "proposal")} awaiting payment`} />
       <SummaryCard testId="summary-followup" label="Needs follow-up" value={follow.length} sub="changes, stale or overdue" accent={follow.length ? "#A23B2A" : undefined} />
     </div>
   );

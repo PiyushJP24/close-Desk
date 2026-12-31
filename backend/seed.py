@@ -29,6 +29,7 @@ def demo_reminder() -> dict:
 
 
 BLANK = {"title": {"$in": ["", "Untitled proposal"]}, "client_name": "", "scope": {"$size": 0},
+         "timeline": {"$in": ["", None]}, "notes": {"$in": ["", None]},
          "price": {"$lte": 0}, "status": {"$ne": "Accepted"}}
 
 

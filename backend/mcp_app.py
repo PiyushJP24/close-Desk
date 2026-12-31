@@ -130,22 +130,23 @@ async def get_pipeline() -> dict:
     rows = []
     for p in items:
         pay = p.get("payment") or {}
-        rows.append({"id": p["id"], "client_name": p["client_name"], "title": p["title"], "status": p["status"],
+        unpaid_amount = pay["amount"] if pay.get("status") in ("Unpaid", "Overdue") else 0
+        rows.append({"unpaid_amount": unpaid_amount, "id": p["id"], "client_name": p["client_name"], "title": p["title"], "status": p["status"],
                      "value": p["price"], "currency": p["currency"], "last_viewed_at": p.get("last_viewed_at"),
                      "client_comment": p.get("client_comment"), "payment_status": pay.get("status"),
                      "payment_due_date": pay.get("due_date"), "client_url": core.with_links(p)["client_url"]})
-    def total(pred):
+    def total(pred, field="value"):
         out = {}
         for r in rows:
             if pred(r):
-                out[r["currency"]] = out.get(r["currency"], 0) + r["value"]
+                out[r["currency"]] = out.get(r["currency"], 0) + r[field]
         return out
     return {
         "totals_by_currency": {
             "open_pipeline": total(lambda r: r["status"] != core.ACCEPTED),
             "accepted": total(lambda r: r["status"] == core.ACCEPTED),
-            "unpaid": total(lambda r: r["status"] == core.ACCEPTED and r["payment_status"] != "Paid"),
-            "overdue": total(lambda r: r["payment_status"] == "Overdue"),
+            "unpaid": total(lambda r: r["unpaid_amount"] > 0, "unpaid_amount"),
+            "overdue": total(lambda r: r["payment_status"] == "Overdue", "unpaid_amount"),
         },
         "proposals": rows,
     }

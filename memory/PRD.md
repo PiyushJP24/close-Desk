@@ -24,6 +24,17 @@ A web app where freelancers and small agencies turn proposals Claude writes into
 - Phase 4: version history with old vs new values for each edit made after publishing (source: Editor or Claude)
 - Fixes after testing: removed emergentintegrations and litellm from requirements; accepting checks the revision the client saw; atomic conditional writes on edit, accept and request changes
 
+## Fix round 2 (Dec 2026)
+- New proposal opens an empty editor at /proposals/new. The record is created on the first Save or Publish, and only if something has been entered.
+- Publishing requires a title, client name, at least one deliverable and a price above 0. This is checked in the backend for the web app and for MCP create/update, and the editor lists what is missing.
+- After publishing, the editor shows a "Published. Copy the link and send it to your client." notice with a Copy Link button.
+- Proposals can be deleted from the editor after a confirmation, except accepted ones.
+- Blank proposals are removed on startup.
+- UPI payment requests are allowed on INR proposals only. Totals are shown per currency on the dashboard and in get_pipeline. Unpaid totals use payment amounts.
+- Money shows without .00, and counts use singular/plural correctly. The Connect Claude copy and example prompt are updated, and "New proposal" is removed from the sidebar.
+- Saving from the editor sends the revision it loaded, so a stale form cannot overwrite newer changes.
+- Added README.md and `python seed.py reset`.
+
 ## Backlog (from test report)
 - P1: Revoke sessions on the server at logout; group get_pipeline totals by currency; block or warn on UPI requests for non-INR proposals; conditional writes for payment edits
 - P1: Password reset (needs an email provider, which is out of scope today)

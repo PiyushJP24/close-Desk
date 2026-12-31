@@ -87,7 +87,7 @@ export default function Editor() {
     if (isNew && !hasContent(payload(form))) { toast.error("Add some details before saving."); return null; }
     setSaving(true);
     try {
-      const data = isNew ? await createNew(false) : (await api.put(`/proposals/${id}`, payload(form))).data;
+      const data = isNew ? await createNew(false) : (await api.put(`/proposals/${id}`, { ...payload(form), revision: p.updated_at })).data;
       if (!isNew) { setP(data); setForm(toForm(data)); }
       toast.success("Changes saved");
       return data;
@@ -102,7 +102,7 @@ export default function Editor() {
     try {
       if (isNew) await createNew(true);
       else {
-        if (dirty) await api.put(`/proposals/${id}`, payload(form));
+        if (dirty) await api.put(`/proposals/${id}`, { ...payload(form), revision: p.updated_at });
         const { data } = await api.post(`/proposals/${id}/publish`);
         setP(data); setForm(toForm(data));
       }
