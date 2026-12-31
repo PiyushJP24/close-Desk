@@ -126,7 +126,10 @@ async def update_proposal(owner_id: str, pid: str, data: dict, publish: bool = F
     update.update(updated_at=ts, last_activity_at=ts)
     if changes and p["status"] != DRAFT:
         await save_version(p, changes, source, ts)
-    await db.proposals.update_one({"id": pid}, {"$set": update})
+    res = await db.proposals.update_one(
+        {"id": pid, "status": p["status"], "updated_at": p["updated_at"]}, {"$set": update})
+    if not res.modified_count:
+        raise HTTPException(409, "This proposal changed while you were editing. Reload to see the latest version.")
     return {**p, **update}
 
 

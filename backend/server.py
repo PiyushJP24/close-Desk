@@ -121,6 +121,7 @@ class CreateIn(ProposalFields):
 
 class AcceptIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
+    revision: str = Field(min_length=1, max_length=64)
 
 
 class ChangesIn(BaseModel):
@@ -231,9 +232,10 @@ async def public_get(token: str):
     p = await core.get_public(token)
     ts = core.now()
     update = {"last_viewed_at": ts, "last_activity_at": ts}
-    if p["status"] == core.SENT:
-        update["status"] = core.VIEWED
     await db.proposals.update_one({"id": p["id"]}, {"$set": update})
+    if p["status"] == core.SENT:
+        await db.proposals.update_one({"id": p["id"], "status": core.SENT}, {"$set": {"status": core.VIEWED}})
+        update["status"] = core.VIEWED
     p.update(update)
     return core.public_view(p, await owner_of(p))
 
@@ -243,9 +245,15 @@ async def public_accept(token: str, body: AcceptIn):
     p = await core.get_public(token)
     if p["status"] == core.ACCEPTED:
         raise HTTPException(409, "This proposal has already been accepted")
+    if body.revision != p["updated_at"]:
+        raise HTTPException(409, "This proposal was just updated. Please review the latest version before accepting.")
     ts = core.now()
     update = {"status": core.ACCEPTED, "accepted_name": body.name.strip(), "accepted_at": ts, "last_activity_at": ts}
-    await db.proposals.update_one({"id": p["id"]}, {"$set": update})
+    res = await db.proposals.update_one(
+        {"id": p["id"], "updated_at": body.revision, "status": {"$in": [core.SENT, core.VIEWED, core.CHANGES]}},
+        {"$set": update})
+    if not res.modified_count:
+        raise HTTPException(409, "This proposal was just updated. Please review the latest version before accepting.")
     p.update(update)
     return core.public_view(p, await owner_of(p))
 
@@ -257,7 +265,10 @@ async def public_changes(token: str, body: ChangesIn):
         raise HTTPException(409, "This proposal has already been accepted")
     ts = core.now()
     update = {"status": core.CHANGES, "client_comment": body.comment.strip(), "last_activity_at": ts}
-    await db.proposals.update_one({"id": p["id"]}, {"$set": update})
+    res = await db.proposals.update_one(
+        {"id": p["id"], "status": {"$in": [core.SENT, core.VIEWED, core.CHANGES]}}, {"$set": update})
+    if not res.modified_count:
+        raise HTTPException(409, "This proposal has already been accepted")
     p.update(update)
     return core.public_view(p, await owner_of(p))
 

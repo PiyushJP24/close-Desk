@@ -18,17 +18,20 @@ const AcceptedSeal = ({ p }) => (
   </div>
 );
 
-const ActionDialog = ({ mode, onClose, onDone, token }) => {
+const ActionDialog = ({ mode, onClose, onDone, onStale, token, revision }) => {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const accept = mode === "accept";
   const submit = async () => {
     setBusy(true);
     try {
-      const { data } = await api.post(`/public/${token}/${accept ? "accept" : "request-changes"}`, accept ? { name: value } : { comment: value });
+      const { data } = await api.post(`/public/${token}/${accept ? "accept" : "request-changes"}`, accept ? { name: value, revision } : { comment: value });
       onDone(data);
       toast.success(accept ? "Proposal accepted. Thank you." : "Your comments were sent.");
-    } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
+    } catch (e) {
+      toast.error(errMsg(e));
+      if (e?.response?.status === 409) onStale();
+    } finally { setBusy(false); }
   };
   return (
     <Dialog open={!!mode} onOpenChange={(o) => !o && onClose()}>
@@ -73,9 +76,8 @@ export default function ClientPage() {
   const [error, setError] = useState(null);
   const [mode, setMode] = useState(null);
 
-  useEffect(() => {
-    api.get(`/public/${token}`).then(({ data }) => setP(data)).catch((e) => setError(errMsg(e)));
-  }, [token]);
+  const load = () => api.get(`/public/${token}`).then(({ data }) => setP(data)).catch((e) => setError(errMsg(e)));
+  useEffect(() => { load(); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) return (
     <div data-testid="client-not-found" className="flex min-h-screen items-center justify-center bg-[#F7F6F2] p-6 text-center">
@@ -107,7 +109,8 @@ export default function ClientPage() {
         <p className="py-6 text-center text-xs text-[#5B6478]">Sent with SignOff</p>
       </div>
       {p && p.status !== "Accepted" && <ActionBar onAccept={() => setMode("accept")} onChanges={() => setMode("changes")} />}
-      <ActionDialog mode={mode} token={token} onClose={() => setMode(null)} onDone={(d) => { setP(d); setMode(null); }} />
+      <ActionDialog key={mode || "closed"} mode={mode} token={token} revision={p?.updated_at}
+        onStale={() => { setMode(null); load(); }} onClose={() => setMode(null)} onDone={(d) => { setP(d); setMode(null); }} />
     </div>
   );
 }
