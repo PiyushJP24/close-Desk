@@ -62,7 +62,7 @@ export const VersionHistory = ({ proposalId, refreshKey }) => {
     <section data-testid="version-history" className="rounded-md border border-[#E4E1D8] bg-white p-5">
       <div className="mb-2 flex items-center justify-between">
         <div className="eyebrow">Version history</div>
-        {items?.length > 0 && <span className="num text-xs text-[#5B6478]">{items.length} changes</span>}
+        {items?.length > 0 && <span className="num text-xs text-[#5B6478]">{items.length === 1 ? "1 change" : `${items.length} changes`}</span>}
       </div>
       {!items ? <div className="py-3 text-sm text-[#5B6478]">Loading</div> : items.length === 0 ? (
         <div data-testid="version-history-empty" className="flex items-center gap-2 py-3 text-sm text-[#5B6478]">

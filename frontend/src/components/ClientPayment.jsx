@@ -36,6 +36,7 @@ export const ClientPayment = ({ p }) => {
               <QRCodeSVG value={upiLink(pay, p.from_name, p.title)} size={148} fgColor="#14213D" />
             </div>
             <p className="mt-2 text-xs text-[#5B6478]">Scan with any UPI app</p>
+            {p.is_demo && <p data-testid="client-demo-warning" className="mt-1 text-xs font-semibold text-[#A23B2A]">Demo only. Do not pay.</p>}
           </div>
         )}
       </div>

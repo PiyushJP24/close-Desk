@@ -98,7 +98,7 @@ export const ReminderPanel = ({ p, onChange }) => {
   return (
     <Panel title="Reminder" testId="reminder-panel" right={p.reminder && <span className="text-xs text-[#5B6478]">Saved {formatDate(p.reminder.updated_at)}</span>}>
       <Textarea data-testid="reminder-text" rows={4} value={text} onChange={(e) => setText(e.target.value)}
-        placeholder="Ask Claude to draft a follow-up with save_reminder, or write one here." />
+        placeholder="Ask Claude to draft a follow-up, or write one here." />
       <div className="mt-3 flex gap-2">
         <button data-testid="reminder-save" onClick={save} disabled={busy || text === (p.reminder?.text || "")}
           className="rounded border border-[#E4E1D8] px-3 py-2 text-sm disabled:opacity-50">Save</button>

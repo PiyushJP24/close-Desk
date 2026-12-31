@@ -19,7 +19,7 @@ def hash_pw(pw: str) -> str:
 
 def demo_payment() -> dict:
     due = (datetime.now(timezone.utc) + timedelta(days=7)).date().isoformat()
-    return {"amount": 60000, "currency": "INR", "due_date": due, "upi_id": "demo@upi", "status": "Unpaid",
+    return {"amount": 60000, "currency": "INR", "due_date": due, "upi_id": "demo@signoffdemo", "status": "Unpaid",
             "requested_at": ago(hours=20), "paid_at": None}
 
 

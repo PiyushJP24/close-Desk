@@ -7,7 +7,7 @@ A web app where freelancers and small agencies turn proposals Claude writes into
 - Email and password sign-in (own JWT, bcrypt). Demo user: demo@signoff.app / Demo@1234
 - UPI shown as an ID with a copy button plus a scannable QR code with the amount (INR only)
 - A payment becomes Overdue automatically once its due date passes (UTC date)
-- Dummy UPI ID demo@upi in the sample data
+- Dummy UPI ID demo@signoffdemo in the sample data
 
 ## Architecture
 - backend/core.py: database, proposal rules (create/update/lock/versions/reminder, payment status)

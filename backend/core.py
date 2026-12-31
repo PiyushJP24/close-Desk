@@ -177,6 +177,7 @@ def public_view(p: dict, owner: Optional[dict]) -> dict:
     keys = EDITABLE + ["status", "client_comment", "accepted_name", "accepted_at", "published_at", "updated_at"]
     out = {k: p.get(k) for k in keys}
     out["payment"] = decorate(p).get("payment")
+    out["is_demo"] = (owner or {}).get("email") == "demo@signoff.app"
     out["from_name"] = (owner or {}).get("name", "")
     out["from_email"] = (owner or {}).get("email", "")
     return out
