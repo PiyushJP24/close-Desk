@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
-import { useParams, Link } from "react-router-dom";
-import { ArrowLeft, Copy, Send, Lock, ExternalLink, MessageSquare } from "lucide-react";
+import { useParams, Link, useNavigate } from "react-router-dom";
+import { ArrowLeft, Copy, Send, Lock, ExternalLink, MessageSquare, Trash2, AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "../components/ui/alert-dialog";
 import { toast } from "sonner";
 import { api, errMsg, copyText, formatDate, timeAgo } from "../lib/api";
 import { AppLayout } from "../components/AppLayout";
@@ -14,6 +15,30 @@ import { VersionHistory } from "../components/VersionHistory";
 const toForm = (p) => ({ title: p.title, client_name: p.client_name, scope: p.scope?.length ? p.scope : [""],
   timeline: p.timeline, price: p.price, currency: p.currency, notes: p.notes });
 const payload = (f) => ({ ...f, price: Number(f.price) || 0, scope: f.scope.filter((s) => s.trim()) });
+const BLANK = { status: "Draft", title: "", client_name: "", scope: [], timeline: "", price: 0, currency: "INR", notes: "" };
+const hasContent = (d) => ["title", "client_name", "timeline", "notes"].some((k) => d[k]?.trim()) || d.scope.length > 0 || d.price > 0;
+const missingFields = (d) => [
+  !d.title?.trim() && "a title", !d.client_name?.trim() && "a client name",
+  !d.scope.length && "at least one deliverable", !(d.price > 0) && "a price above 0",
+].filter(Boolean);
+
+const DeleteButton = ({ onConfirm }) => (
+  <AlertDialog>
+    <AlertDialogTrigger asChild>
+      <button data-testid="editor-delete" aria-label="Delete proposal" className="rounded border border-[#E4E1D8] bg-white px-3 py-2 text-[#A23B2A] hover:bg-[#F8EAE7]"><Trash2 size={15} /></button>
+    </AlertDialogTrigger>
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>Delete this proposal?</AlertDialogTitle>
+        <AlertDialogDescription>It is removed with its version history, and the client link stops working. This cannot be undone.</AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel data-testid="delete-cancel">Cancel</AlertDialogCancel>
+        <AlertDialogAction data-testid="delete-confirm" onClick={onConfirm} className="bg-[#A23B2A] hover:bg-[#8a3223]">Delete</AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>
+);
 
 const Notice = ({ tone, icon: Icon, testId, children }) => (
   <div data-testid={testId} className="flex gap-3 rounded-md border p-4 text-sm"
@@ -28,12 +53,17 @@ const Btn = ({ primary, ...props }) => (
 
 export default function Editor() {
   const { id } = useParams();
+  const isNew = id === "new";
+  const navigate = useNavigate();
   const [p, setP] = useState(null);
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const [missing, setMissing] = useState([]);
+  const [published, setPublished] = useState(false);
 
   const load = useCallback(async () => {
+    if (id === "new") { setP(BLANK); setForm(toForm(BLANK)); return; }
     try {
       const { data } = await api.get(`/proposals/${id}`);
       setP(data); setForm(toForm(data));
@@ -41,25 +71,49 @@ export default function Editor() {
   }, [id]);
   useEffect(() => { load(); }, [load]);
 
-  const dirty = p && form && JSON.stringify(payload(form)) !== JSON.stringify(payload(toForm(p)));
+  const dirty = p && form && (isNew ? hasContent(payload(form)) : JSON.stringify(payload(form)) !== JSON.stringify(payload(toForm(p))));
   const locked = p?.status === "Accepted";
 
+  useEffect(() => { if (missing.length && form) setMissing(missingFields(payload(form))); }, [form]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const createNew = async (publishNow) => {
+    const { data } = await api.post("/proposals", { ...payload(form), publish: publishNow });
+    setP(data); setForm(toForm(data));
+    navigate(`/proposals/${data.id}`, { replace: true });
+    return data;
+  };
+
   const save = async () => {
+    if (isNew && !hasContent(payload(form))) { toast.error("Add some details before saving."); return null; }
     setSaving(true);
     try {
-      const { data } = await api.put(`/proposals/${id}`, payload(form));
-      setP(data); setForm(toForm(data)); toast.success("Changes saved");
+      const data = isNew ? await createNew(false) : (await api.put(`/proposals/${id}`, payload(form))).data;
+      if (!isNew) { setP(data); setForm(toForm(data)); }
+      toast.success("Changes saved");
       return data;
     } catch (e) { toast.error(errMsg(e)); return null; } finally { setSaving(false); }
   };
 
   const publish = async () => {
-    if (dirty && !(await save())) return;
+    const miss = missingFields(payload(form));
+    setMissing(miss);
+    if (miss.length) return;
+    setSaving(true);
     try {
-      const { data } = await api.post(`/proposals/${id}/publish`);
-      setP(data); await copyText(data.client_url);
-      toast.success("Published. Client link copied.");
-    } catch (e) { toast.error(errMsg(e)); }
+      if (isNew) await createNew(true);
+      else {
+        if (dirty) await api.put(`/proposals/${id}`, payload(form));
+        const { data } = await api.post(`/proposals/${id}/publish`);
+        setP(data); setForm(toForm(data));
+      }
+      setPublished(true);
+      toast.success("Published. Copy the link and send it to your client.");
+    } catch (e) { toast.error(errMsg(e)); } finally { setSaving(false); }
+  };
+
+  const remove = async () => {
+    try { await api.delete(`/proposals/${id}`); toast.success("Proposal deleted"); navigate("/"); }
+    catch (e) { toast.error(errMsg(e)); }
   };
 
   const copyLink = async () => { await copyText(p.client_url); toast.success("Client link copied"); };
@@ -72,13 +126,14 @@ export default function Editor() {
         <div className="flex min-w-0 items-center gap-3">
           <Link to="/" data-testid="editor-back" className="rounded p-1 text-[#5B6478] hover:bg-[#F1F0EC]"><ArrowLeft size={18} /></Link>
           <div className="min-w-0">
-            <div className="truncate font-medium" data-testid="editor-heading">{p ? p.title : "Loading"}</div>
-            {p && <div className="text-xs text-[#5B6478]">Updated {timeAgo(p.updated_at)}</div>}
+            <div className="truncate font-medium" data-testid="editor-heading">{p ? p.title || "New proposal" : "Loading"}</div>
+            {p && !isNew && <div className="text-xs text-[#5B6478]">Updated {timeAgo(p.updated_at)}</div>}
           </div>
           {p && <StatusBadge status={p.status} testId="editor-status" />}
         </div>
         {p && (
           <div className="flex flex-wrap gap-2">
+            {!isNew && !locked && <DeleteButton onConfirm={remove} />}
             {!locked && <Btn data-testid="editor-save" onClick={save} disabled={!dirty || saving}>{saving ? "Saving" : "Save"}</Btn>}
             {p.status === "Draft" ? (
               <Btn primary data-testid="editor-publish" onClick={publish} disabled={saving}><Send size={15} /> Publish</Btn>
@@ -102,7 +157,15 @@ export default function Editor() {
             {locked && <PaymentPanel p={p} onChange={setP} />}
             {p.status === "Changes Requested" && <Notice tone="#A23B2A" icon={MessageSquare} testId="editor-client-comment">
               <div className="font-medium">Client requested changes</div><p className="mt-1 whitespace-pre-line">{p.client_comment}</p>
-              <p className="mt-2 text-xs text-[#5B6478]">Saving an edit sends it back to the client as Sent.</p></Notice>}
+              <p className="mt-2 text-xs text-[#5B6478]">Saving an edit updates the client's link and sets the status back to Sent.</p></Notice>}
+            {published && p.status !== "Draft" && <Notice tone="#0F5C55" icon={CheckCircle2} testId="editor-published-notice">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span>Published. Copy the link and send it to your client.</span>
+                <Btn primary data-testid="published-copy-link" onClick={copyLink}><Copy size={15} /> Copy link</Btn>
+              </div></Notice>}
+            {missing.length > 0 && p.status === "Draft" && <Notice tone="#A23B2A" icon={AlertCircle} testId="editor-missing-notice">
+              <div className="font-medium">Before publishing, add:</div>
+              <ul className="mt-1 list-disc pl-5">{missing.map((m) => <li key={m}>{m}</li>)}</ul></Notice>}
             {p.status === "Draft" && <p className="text-xs text-[#5B6478]">Drafts are private. Publish to get a client link.</p>}
             <div className="rounded-md border border-[#E4E1D8] bg-white p-5">
               <EditorForm form={form} setForm={setForm} disabled={locked} />

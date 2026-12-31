@@ -172,9 +172,10 @@ async def publish_proposal(pid: str, user=Depends(get_owner)):
 @api.delete("/proposals/{pid}")
 async def delete_proposal(pid: str, user=Depends(get_owner)):
     p = await core.get_owned(user["id"], pid)
-    if p["status"] != core.DRAFT:
-        raise HTTPException(409, "Only drafts can be deleted")
-    await db.proposals.delete_one({"id": pid})
+    if p["status"] == core.ACCEPTED:
+        raise HTTPException(409, "Accepted proposals cannot be deleted")
+    await db.proposals.delete_one({"id": pid, "owner_id": user["id"], "status": {"$ne": core.ACCEPTED}})
+    await db.proposal_versions.delete_many({"proposal_id": pid, "owner_id": user["id"]})
     return {"ok": True}
 
 
@@ -197,6 +198,8 @@ async def request_payment(pid: str, body: PaymentIn, user=Depends(get_owner)):
     p = await core.get_owned(user["id"], pid)
     if p["status"] != core.ACCEPTED:
         raise HTTPException(409, "Payment can only be requested on accepted proposals")
+    if p["currency"] != "INR":
+        raise HTTPException(409, "UPI payment requests are only available for INR proposals")
     if (p.get("payment") or {}).get("status") == "Paid":
         raise HTTPException(409, "This proposal is already marked as paid")
     ts = core.now()

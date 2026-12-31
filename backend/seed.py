@@ -28,7 +28,27 @@ def demo_reminder() -> dict:
                     "You can pay by UPI from the proposal link. Thanks!", "updated_at": ago(hours=20)}
 
 
+BLANK = {"title": {"$in": ["", "Untitled proposal"]}, "client_name": "", "scope": {"$size": 0},
+         "price": {"$lte": 0}, "status": {"$ne": "Accepted"}}
+
+
+async def remove_blank_proposals():
+    ids = [p["id"] for p in await db.proposals.find(BLANK, {"_id": 0, "id": 1}).to_list(10000)]
+    if ids:
+        await db.proposals.delete_many({"id": {"$in": ids}, **BLANK})
+        await db.proposal_versions.delete_many({"proposal_id": {"$in": ids}})
+
+
+async def reset_demo():
+    user = await db.users.find_one({"email": DEMO_EMAIL}, {"_id": 0, "id": 1})
+    if user:
+        await db.proposals.delete_many({"owner_id": user["id"]})
+        await db.proposal_versions.delete_many({"owner_id": user["id"]})
+    await seed_demo()
+
+
 async def seed_demo():
+    await remove_blank_proposals()
     user = await db.users.find_one({"email": DEMO_EMAIL}, {"_id": 0})
     if not user:
         user = {"id": new_id(), "email": DEMO_EMAIL, "name": "Riya Kapoor Studio",
@@ -65,3 +85,11 @@ async def seed_demo():
     ]
     for s in samples:
         await db.proposals.insert_one({**s, "id": new_id(), "public_token": secrets.token_urlsafe(16)})
+
+
+if __name__ == "__main__":
+    import sys
+    import asyncio
+    if sys.argv[1:] == ["reset"]:
+        asyncio.run(reset_demo())
+        print("Demo data reset")

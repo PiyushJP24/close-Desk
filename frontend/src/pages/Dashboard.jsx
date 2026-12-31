@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, FileText } from "lucide-react";
-import { api, sumByCurrency, formatMoney, timeAgo, STATUSES } from "../lib/api";
+import { api, sumByCurrency, formatMoney, timeAgo, STATUSES, plural } from "../lib/api";
 import { AppLayout, useNewProposal } from "../components/AppLayout";
 import { StatusBadge } from "../components/StatusBadge";
 import { Skeleton } from "../components/ui/skeleton";
@@ -16,7 +16,9 @@ const isUnpaid = (p) => p.status === "Accepted" && p.payment?.status !== "Paid";
 const SummaryCard = ({ label, value, sub, testId, accent }) => (
   <div data-testid={testId} className="rise rounded-md border border-[#E4E1D8] bg-white p-5">
     <div className="eyebrow">{label}</div>
-    <div className="num mt-3 truncate text-2xl font-semibold" style={{ color: accent || "#14213D" }}>{value}</div>
+    <div className="num mt-3 space-y-0.5 text-2xl font-semibold" style={{ color: accent || "#14213D" }}>
+      {[].concat(value).map((v, i) => <div key={i} data-testid={`${testId}-value-${i}`} className="truncate">{v}</div>)}
+    </div>
     <div className="mt-1 text-xs text-[#5B6478]">{sub}</div>
   </div>
 );
@@ -26,9 +28,9 @@ const Summary = ({ items }) => {
   const unpaid = items.filter(isUnpaid), follow = items.filter(needsFollowUp);
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <SummaryCard testId="summary-pipeline" label="Pipeline" value={sumByCurrency(open)} sub={`${open.length} open proposals`} />
-      <SummaryCard testId="summary-accepted" label="Accepted" value={sumByCurrency(acc)} sub={`${acc.length} signed off`} accent="#2F6B45" />
-      <SummaryCard testId="summary-unpaid" label="Unpaid" value={sumByCurrency(unpaid)} sub={`${unpaid.length} awaiting payment`} />
+      <SummaryCard testId="summary-pipeline" label="Pipeline" value={sumByCurrency(open)} sub={plural(open.length, "open proposal")} />
+      <SummaryCard testId="summary-accepted" label="Accepted" value={sumByCurrency(acc)} sub={`${plural(acc.length, "proposal")} signed off`} accent="#2F6B45" />
+      <SummaryCard testId="summary-unpaid" label="Unpaid" value={sumByCurrency(unpaid)} sub={`${plural(unpaid.length, "proposal")} awaiting payment`} />
       <SummaryCard testId="summary-followup" label="Needs follow-up" value={follow.length} sub="changes, stale or overdue" accent={follow.length ? "#A23B2A" : undefined} />
     </div>
   );

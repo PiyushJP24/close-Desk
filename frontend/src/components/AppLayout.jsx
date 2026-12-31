@@ -1,8 +1,5 @@
 import { NavLink, useNavigate } from "react-router-dom";
-import { LayoutGrid, Plug, Plus, LogOut } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
-import { api, errMsg } from "../lib/api";
+import { LayoutGrid, Plug, LogOut } from "lucide-react";
 import { useAuth } from "../lib/auth";
 
 const NAV = [
@@ -12,19 +9,7 @@ const NAV = [
 
 export const useNewProposal = () => {
   const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-  const create = async () => {
-    setBusy(true);
-    try {
-      const { data } = await api.post("/proposals", { title: "Untitled proposal" });
-      navigate(`/proposals/${data.id}`);
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { create, busy };
+  return { create: () => navigate("/proposals/new"), busy: false };
 };
 
 const Brand = () => (
@@ -34,7 +19,7 @@ const Brand = () => (
   </div>
 );
 
-const NavItems = ({ onNew, busy }) => (
+const NavItems = () => (
   <>
     {NAV.map(({ to, label, icon: Icon, id }) => (
       <NavLink key={to} to={to} end data-testid={id}
@@ -43,22 +28,17 @@ const NavItems = ({ onNew, busy }) => (
         <Icon size={16} strokeWidth={1.75} /> <span className="hidden md:inline">{label}</span>
       </NavLink>
     ))}
-    <button data-testid="nav-new-proposal" onClick={onNew} disabled={busy}
-      className="flex items-center gap-2.5 rounded px-3 py-2 text-sm text-white/65 transition-colors hover:bg-white/5 hover:text-white disabled:opacity-50">
-      <Plus size={16} strokeWidth={1.75} /> <span className="hidden md:inline">New proposal</span>
-    </button>
   </>
 );
 
 export const AppLayout = ({ children }) => {
-  const { create, busy } = useNewProposal();
   const { user, logout } = useAuth();
   return (
     <div className="min-h-screen md:flex">
       <aside className="sticky top-0 z-20 flex items-center justify-between gap-2 bg-[#14213D] px-4 py-3 md:h-screen md:w-56 md:flex-col md:items-stretch md:justify-start md:px-3 md:py-5">
         <div className="md:mb-8 md:px-2"><Brand /></div>
         <nav className="flex items-center gap-1 md:flex-col md:items-stretch">
-          <NavItems onNew={create} busy={busy} />
+          <NavItems />
         </nav>
         {user && (
           <div className="hidden border-t border-white/10 pt-4 md:mt-auto md:block">

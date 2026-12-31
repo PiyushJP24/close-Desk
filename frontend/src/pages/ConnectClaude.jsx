@@ -8,7 +8,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 
 const STEPS = [
   "Open Claude (claude.ai or the desktop app) and go to Settings, then Connectors.",
-  "Choose Add custom connector. Name it SignOff and paste the URL above. Leave the OAuth fields empty.",
+  "Choose Add custom connector. Name it SignOff, paste the URL above and choose \"No sign-in\".",
   "Save, then enable SignOff in a chat from the tools menu.",
   "Ask Claude to write a proposal and save it to SignOff. Claude returns the editor and client links.",
 ];
@@ -16,7 +16,7 @@ const STEPS = [
 const PROMPTS = [
   "Write a proposal for Kaveri Handlooms for a 6-week Shopify build, ₹2,40,000, and save it to SignOff.",
   "Which of my proposals need follow-up, and what did clients say?",
-  "Update the Chai Point proposal to address the client's comment, then publish it.",
+  "What did Kaveri Handlooms ask to change? Update the proposal to address it.",
 ];
 
 const mask = (url) => url.replace(/(\/api\/mcp\/)(.{4}).+$/, "$1$2••••••••••••••••");

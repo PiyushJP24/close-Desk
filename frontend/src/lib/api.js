@@ -26,19 +26,21 @@ export const STATUS_STYLE = {
 export const formatMoney = (v, cur = "INR") => {
   try {
     return new Intl.NumberFormat(cur === "INR" ? "en-IN" : "en-US", {
-      style: "currency", currency: cur || "INR", maximumFractionDigits: 2,
+      style: "currency", currency: cur || "INR", minimumFractionDigits: 0, maximumFractionDigits: 2,
     }).format(Number(v) || 0);
   } catch {
     return `${cur} ${v}`;
   }
 };
 
+export const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
+
 export const sumByCurrency = (items) => {
   const totals = {};
   items.forEach((p) => { totals[p.currency || "INR"] = (totals[p.currency || "INR"] || 0) + (Number(p.price) || 0); });
   const keys = Object.keys(totals);
-  if (!keys.length) return formatMoney(0, "INR");
-  return keys.map((k) => formatMoney(totals[k], k)).join(" · ");
+  if (!keys.length) return [formatMoney(0, "INR")];
+  return keys.map((k) => formatMoney(totals[k], k));
 };
 
 export const timeAgo = (iso) => {

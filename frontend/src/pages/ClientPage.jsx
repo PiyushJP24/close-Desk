@@ -27,7 +27,7 @@ const ActionDialog = ({ mode, onClose, onDone, onStale, token, revision }) => {
     try {
       const { data } = await api.post(`/public/${token}/${accept ? "accept" : "request-changes"}`, accept ? { name: value, revision } : { comment: value });
       onDone(data);
-      toast.success(accept ? "Proposal accepted. Thank you." : "Your comments were sent.");
+      toast.success(accept ? "Proposal accepted. Thank you." : "Your comments have been shared with the sender.");
     } catch (e) {
       toast.error(errMsg(e));
       if (e?.response?.status === 409) onStale();
@@ -106,7 +106,7 @@ export default function ClientPage() {
             </ProposalDocument>
           </div>
         )}
-        <p className="py-6 text-center text-xs text-[#5B6478]">Sent with SignOff</p>
+        <p className="py-6 text-center text-xs text-[#5B6478]">Prepared with SignOff</p>
       </div>
       {p && p.status !== "Accepted" && <ActionBar onAccept={() => setMode("accept")} onChanges={() => setMode("changes")} />}
       <ActionDialog key={mode || "closed"} mode={mode} token={token} revision={p?.updated_at}

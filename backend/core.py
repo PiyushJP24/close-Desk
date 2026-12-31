@@ -64,6 +64,30 @@ def clean_changes(data: dict) -> dict:
     return out
 
 
+def publish_problems(p: dict) -> list:
+    missing = []
+    if not (p.get("title") or "").strip():
+        missing.append("a title")
+    if not (p.get("client_name") or "").strip():
+        missing.append("a client name")
+    if not [s for s in p.get("scope") or [] if s and s.strip()]:
+        missing.append("at least one deliverable")
+    if not (p.get("price") or 0) > 0:
+        missing.append("a price above 0")
+    return missing
+
+
+def check_publishable(p: dict):
+    missing = publish_problems(p)
+    if missing:
+        raise HTTPException(422, "Cannot publish yet. Please add " + ", ".join(missing) + ".")
+
+
+def has_content(d: dict) -> bool:
+    return any([(d.get(k) or "").strip() for k in ("title", "client_name", "timeline", "notes")]) or \
+        bool(d.get("scope")) or (d.get("price") or 0) > 0
+
+
 async def get_owned(owner_id: str, pid: str) -> dict:
     p = await db.proposals.find_one({"id": pid, "owner_id": owner_id}, {"_id": 0})
     if not p:
@@ -82,15 +106,19 @@ async def create_proposal(owner_id: str, data: dict, publish: bool = False) -> d
     ts = now()
     doc = {
         "id": new_id(), "owner_id": owner_id,
-        "title": "Untitled proposal", "client_name": "", "scope": [], "timeline": "",
+        "title": "", "client_name": "", "scope": [], "timeline": "",
         "price": 0.0, "currency": "INR", "notes": "",
         "status": DRAFT, "client_comment": None, "accepted_name": None, "accepted_at": None,
         "public_token": secrets.token_urlsafe(16),
         "created_at": ts, "updated_at": ts, "last_activity_at": ts,
         "published_at": None, "last_viewed_at": None,
     }
-    doc.update(clean_changes(data))
+    changes = clean_changes(data)
+    if not has_content(changes):
+        raise HTTPException(422, "Add some details before saving this proposal.")
+    doc.update(changes)
     if publish:
+        check_publishable(doc)
         doc.update(status=SENT, published_at=ts)
     await db.proposals.insert_one(dict(doc))
     return doc
@@ -121,6 +149,8 @@ async def update_proposal(owner_id: str, pid: str, data: dict, publish: bool = F
         update["status"] = SENT
     if publish and p["status"] == DRAFT:
         update.update(status=SENT, published_at=ts)
+    if update.get("status", p["status"]) != DRAFT:
+        check_publishable({**p, **update})
     if not update:
         return p
     update.update(updated_at=ts, last_activity_at=ts)

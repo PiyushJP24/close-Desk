@@ -58,6 +58,8 @@ Price = Annotated[float, Field(description="Total price as a number, without cur
 @mcp.tool(description=(
     "Save a new client proposal in SignOff. Use this after writing a proposal for the user. "
     "It is saved as a private Draft unless publish=true, which makes the client link live (status Sent). "
+    "Publishing requires a title, client name, at least one deliverable and a price above 0. "
+    "SignOff never emails the client: give the user the client_url so they can send it themselves. "
     "Returns the proposal with editor_url (for the user) and client_url (to send to the client)."
 ))
 async def create_proposal(
@@ -99,7 +101,8 @@ async def get_proposal(
 @mcp.tool(description=(
     "Update an existing proposal. Only pass the fields you want to change; scope replaces the whole list. "
     "Use this to address a client's requested changes: editing a 'Changes Requested' proposal sets it back to Sent. "
-    "Set publish=true to publish a Draft. Accepted proposals are locked and cannot be edited."
+    "Set publish=true to publish a Draft (requires title, client name, at least one deliverable and price above 0). "
+    "Accepted proposals are locked and cannot be edited. Nothing is emailed to the client."
 ))
 async def update_proposal(
     proposal_id: Annotated[str, Field(description="Proposal id")],
@@ -132,14 +135,17 @@ async def get_pipeline() -> dict:
                      "client_comment": p.get("client_comment"), "payment_status": pay.get("status"),
                      "payment_due_date": pay.get("due_date"), "client_url": core.with_links(p)["client_url"]})
     def total(pred):
-        return sum(r["value"] for r in rows if pred(r))
+        out = {}
+        for r in rows:
+            if pred(r):
+                out[r["currency"]] = out.get(r["currency"], 0) + r["value"]
+        return out
     return {
-        "totals": {
+        "totals_by_currency": {
             "open_pipeline": total(lambda r: r["status"] != core.ACCEPTED),
             "accepted": total(lambda r: r["status"] == core.ACCEPTED),
             "unpaid": total(lambda r: r["status"] == core.ACCEPTED and r["payment_status"] != "Paid"),
             "overdue": total(lambda r: r["payment_status"] == "Overdue"),
-            "note": "Totals add raw values; check currency per row.",
         },
         "proposals": rows,
     }

@@ -56,6 +56,11 @@ export const PaymentPanel = ({ p, onChange }) => {
     try { const { data } = await api.post(`/proposals/${p.id}/payment/status`, { paid }); onChange(data); toast.success(paid ? "Marked as paid" : "Marked as unpaid"); }
     catch (e) { toast.error(errMsg(e)); }
   };
+  if (!pay && p.currency !== "INR") return (
+    <Panel title="Request payment" testId="payment-panel">
+      <p data-testid="payment-inr-only" className="text-sm text-[#5B6478]">UPI payment requests are only available for INR proposals. This proposal is in {p.currency}.</p>
+    </Panel>
+  );
   if (!pay || editing) return (
     <Panel title="Request payment" testId="payment-panel">
       <PaymentForm p={p} onCancel={pay ? () => setEditing(false) : null} onSaved={(d) => { onChange(d); setEditing(false); }} />
