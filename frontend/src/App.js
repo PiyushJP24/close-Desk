@@ -1,56 +1,36 @@
-import { useEffect } from "react";
-import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
-import { HOME } from "@/constants/testIds";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Toaster } from "./components/ui/sonner";
+import { AuthProvider, useAuth } from "./lib/auth";
+import Dashboard from "./pages/Dashboard";
+import Editor from "./pages/Editor";
+import ClientPage from "./pages/ClientPage";
+import AuthPage from "./pages/AuthPage";
+import ConnectClaude from "./pages/ConnectClaude";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
-
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
-
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
-
-  return (
-    // The marker attribute below lets the platform probe detect the stock splash — remove it with this page
-    <div data-emergent-splash>
-      <header className="App-header">
-        <a
-          data-testid={HOME.emergentLink}
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
+const Protected = ({ children }) => {
+  const { user, loading } = useAuth();
+  const loc = useLocation();
+  if (loading) return <div data-testid="app-loading" className="flex min-h-screen items-center justify-center text-sm text-[#5B6478]">Loading</div>;
+  if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
+  return children;
 };
 
 function App() {
   return (
-    <div className="App">
+    <AuthProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
+          <Route path="/login" element={<AuthPage mode="login" />} />
+          <Route path="/signup" element={<AuthPage mode="signup" />} />
+          <Route path="/p/:token" element={<ClientPage />} />
+          <Route path="/" element={<Protected><Dashboard /></Protected>} />
+          <Route path="/proposals/:id" element={<Protected><Editor /></Protected>} />
+          <Route path="/connect" element={<Protected><ConnectClaude /></Protected>} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
-    </div>
+      <Toaster position="top-right" />
+    </AuthProvider>
   );
 }
 
