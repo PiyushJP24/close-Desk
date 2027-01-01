@@ -19,13 +19,13 @@ const ScopeList = ({ scope, onChange, disabled }) => {
           <Input data-testid={`scope-item-${i}`} value={s} disabled={disabled} onChange={(e) => set(i, e.target.value)} placeholder="Deliverable" className="bg-white" />
           {!disabled && (
             <button data-testid={`scope-remove-${i}`} onClick={() => onChange(scope.filter((_, j) => j !== i))}
-              className="rounded px-2 text-[#5B6478] hover:bg-[#F1F0EC]" aria-label="Remove"><X size={15} /></button>
+              className="rounded-lg px-2 text-[#5B6478] hover:bg-[#F1F3F5]" aria-label="Remove"><X size={15} /></button>
           )}
         </div>
       ))}
       {!disabled && (
         <button data-testid="scope-add" onClick={() => onChange([...scope, ""])}
-          className="flex items-center gap-1.5 pl-7 text-sm font-medium text-[#0F5C55] hover:underline"><Plus size={14} /> Add deliverable</button>
+          className="flex items-center gap-1.5 pl-7 text-sm font-medium text-[#047857] hover:underline"><Plus size={14} /> Add deliverable</button>
       )}
     </div>
   );
@@ -49,7 +49,7 @@ export const EditorForm = ({ form, setForm, disabled }) => {
         </div>
         <Field label="Currency">
           <select data-testid="input-currency" value={form.currency} onChange={set("currency")} disabled={disabled}
-            className="h-9 w-full rounded-md border border-input bg-white px-2 text-sm disabled:opacity-50">
+            className="h-9 w-full rounded-lg border border-input bg-white px-2 text-sm disabled:opacity-50">
             {CURRENCIES.concat(CURRENCIES.includes(form.currency) ? [] : [form.currency]).map((c) => <option key={c}>{c}</option>)}
           </select>
         </Field>

@@ -14,8 +14,8 @@ export const useNewProposal = () => {
 
 const Brand = () => (
   <div className="flex items-center gap-2">
-    <div className="flex h-7 w-7 items-center justify-center rounded bg-[#0F5C55] text-sm font-bold text-white">S</div>
-    <span className="text-[15px] font-semibold tracking-tight text-white">SignOff</span>
+    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#047857] text-sm font-bold text-white">C</div>
+    <span className="text-[15px] font-semibold tracking-tight text-[#0F1B33]">CloseDesk</span>
   </div>
 );
 
@@ -24,7 +24,7 @@ const NavItems = () => (
     {NAV.map(({ to, label, icon: Icon, id }) => (
       <NavLink key={to} to={to} end data-testid={id}
         className={({ isActive }) =>
-          `flex items-center gap-2.5 rounded px-3 py-2 text-sm transition-colors ${isActive ? "bg-white/10 text-white" : "text-white/65 hover:bg-white/5 hover:text-white"}`}>
+          `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${isActive ? "bg-[#ECFDF5] font-medium text-[#047857]" : "text-[#5B6478] hover:bg-[#F5F6F8] hover:text-[#0F1B33]"}`}>
         <Icon size={16} strokeWidth={1.75} /> <span className="hidden md:inline">{label}</span>
       </NavLink>
     ))}
@@ -35,22 +35,22 @@ export const AppLayout = ({ children }) => {
   const { user, logout } = useAuth();
   return (
     <div className="min-h-screen md:flex">
-      <aside className="sticky top-0 z-20 flex items-center justify-between gap-2 bg-[#14213D] px-4 py-3 md:h-screen md:w-56 md:flex-col md:items-stretch md:justify-start md:px-3 md:py-5">
+      <aside className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-[#E3E6EB] bg-white px-4 py-3 md:border-b-0 md:border-r md:h-screen md:w-56 md:flex-col md:items-stretch md:justify-start md:px-3 md:py-5">
         <div className="md:mb-8 md:px-2"><Brand /></div>
         <nav className="flex items-center gap-1 md:flex-col md:items-stretch">
           <NavItems />
         </nav>
         {user && (
-          <div className="hidden border-t border-white/10 pt-4 md:mt-auto md:block">
-            <div className="truncate px-2 text-xs text-white/50" data-testid="sidebar-user-email">{user.email}</div>
+          <div className="hidden border-t border-[#E3E6EB] pt-4 md:mt-auto md:block">
+            <div className="truncate px-2 text-xs text-[#5B6478]" data-testid="sidebar-user-email">{user.email}</div>
             <button data-testid="logout-button" onClick={logout}
-              className="mt-2 flex w-full items-center gap-2.5 rounded px-2 py-2 text-sm text-white/65 hover:bg-white/5 hover:text-white">
+              className="mt-2 flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-sm text-[#5B6478] hover:bg-[#F5F6F8] hover:text-[#0F1B33]">
               <LogOut size={15} strokeWidth={1.75} /> Log out
             </button>
           </div>
         )}
         {user && (
-          <button data-testid="logout-button-mobile" onClick={logout} className="text-white/65 md:hidden" aria-label="Log out">
+          <button data-testid="logout-button-mobile" onClick={logout} className="text-[#5B6478] md:hidden" aria-label="Log out">
             <LogOut size={16} />
           </button>
         )}

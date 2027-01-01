@@ -14,9 +14,9 @@ const needsFollowUp = (p) =>
 const isUnpaid = (p) => p.status === "Accepted" && ["Unpaid", "Overdue"].includes(p.payment?.status);
 
 const SummaryCard = ({ label, value, sub, testId, accent }) => (
-  <div data-testid={testId} className="rise rounded-md border border-[#E4E1D8] bg-white p-5">
+  <div data-testid={testId} className="rise rounded-lg border border-[#E3E6EB] bg-white shadow-sm p-5">
     <div className="eyebrow">{label}</div>
-    <div className="num mt-3 space-y-0.5 text-2xl font-semibold" style={{ color: accent || "#14213D" }}>
+    <div className="num mt-3 space-y-0.5 text-2xl font-semibold" style={{ color: accent || "#0F1B33" }}>
       {[].concat(value).map((v, i) => <div key={i} data-testid={`${testId}-value-${i}`} className="truncate">{v}</div>)}
     </div>
     <div className="mt-1 text-xs text-[#5B6478]">{sub}</div>
@@ -40,7 +40,7 @@ const TABS = ["All", ...STATUSES, "Unpaid"];
 
 const Row = ({ p, onOpen }) => (
   <tr data-testid={`proposal-row-${p.id}`} onClick={onOpen}
-    className="cursor-pointer border-t border-[#E4E1D8] transition-colors hover:bg-[#FBFAF7]">
+    className="cursor-pointer border-t border-[#E3E6EB] transition-colors hover:bg-[#F9FAFB]">
     <td className="px-4 py-3.5">
       <div className="font-medium">{p.client_name || <span className="text-[#5B6478]">No client</span>}</div>
       <div className="truncate text-xs text-[#5B6478] sm:hidden">{p.title}</div>
@@ -58,7 +58,7 @@ const Row = ({ p, onOpen }) => (
 );
 
 const LoadingRows = () => [0, 1, 2, 3].map((i) => (
-  <tr key={i} className="border-t border-[#E4E1D8]"><td colSpan={5} className="px-4 py-4"><Skeleton className="h-5 w-full" /></td></tr>
+  <tr key={i} className="border-t border-[#E3E6EB]"><td colSpan={5} className="px-4 py-4"><Skeleton className="h-5 w-full" /></td></tr>
 ));
 
 const Empty = ({ filtered, onNew }) => (
@@ -66,11 +66,11 @@ const Empty = ({ filtered, onNew }) => (
     <FileText size={28} strokeWidth={1.25} className="text-[#5B6478]" />
     <div className="font-medium">{filtered ? "Nothing in this view" : "No proposals yet"}</div>
     <p className="max-w-sm text-sm text-[#5B6478]">
-      {filtered ? "Try another filter." : "Write one here, or ask Claude to draft it and save it through your SignOff connector."}
+      {filtered ? "Try another filter." : "Write one here, or ask Claude to draft it and save it through your CloseDesk connector."}
     </p>
     {!filtered && (
       <button data-testid="empty-new-proposal" onClick={onNew}
-        className="mt-1 rounded bg-[#0F5C55] px-4 py-2 text-sm font-medium text-white hover:bg-[#0c4a45]">New proposal</button>
+        className="mt-1 rounded-lg bg-[#047857] px-4 py-2 text-sm font-medium text-white hover:bg-[#065F46]">New proposal</button>
     )}
   </div>
 );
@@ -95,27 +95,27 @@ export default function Dashboard() {
 
   return (
     <AppLayout>
-      <div className="brand-gradient px-5 pb-20 pt-8 sm:px-10">
+      <div className="border-b border-[#E3E6EB] bg-white px-5 pb-6 pt-8 sm:px-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="text-xs uppercase tracking-[0.12em] text-white/60">Overview</div>
-            <h1 className="mt-1 text-2xl font-semibold text-white sm:text-3xl">Proposals</h1>
+            <div className="eyebrow">Overview</div>
+            <h1 className="mt-1 text-2xl font-semibold text-[#0F1B33] sm:text-3xl">Proposals</h1>
           </div>
           <button data-testid="dashboard-new-proposal" onClick={create} disabled={busy}
-            className="flex items-center gap-2 rounded bg-white px-4 py-2 text-sm font-medium text-[#14213D] transition-colors hover:bg-[#F7F6F2] disabled:opacity-60">
+            className="flex items-center gap-2 rounded-lg bg-[#047857] px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#065F46] disabled:opacity-60">
             <Plus size={16} /> New proposal
           </button>
         </div>
       </div>
-      <div className="-mt-12 space-y-6 px-5 pb-16 sm:px-10">
+      <div className="mt-6 space-y-6 px-5 pb-16 sm:px-10">
         {items ? <Summary items={items} /> : (
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[108px] rounded-md bg-white" />)}</div>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[108px] rounded-lg border border-[#E3E6EB] bg-white" />)}</div>
         )}
-        <div className="rounded-md border border-[#E4E1D8] bg-white">
-          <div className="flex gap-1 overflow-x-auto border-b border-[#E4E1D8] px-3 pt-2">
+        <div className="rounded-lg border border-[#E3E6EB] bg-white shadow-sm">
+          <div className="flex gap-1 overflow-x-auto border-b border-[#E3E6EB] px-3 pt-2">
             {TABS.map((t) => (
               <button key={t} data-testid={`filter-tab-${t.toLowerCase().replace(/ /g, "-")}`} onClick={() => setTab(t)}
-                className={`whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1.5 text-sm transition-colors ${tab === t ? "border-[#0F5C55] font-medium text-[#14213D]" : "border-transparent text-[#5B6478] hover:text-[#14213D]"}`}>
+                className={`whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1.5 text-sm transition-colors ${tab === t ? "border-[#047857] font-medium text-[#0F1B33]" : "border-transparent text-[#5B6478] hover:text-[#0F1B33]"}`}>
                 {t} <span className="num ml-1 text-xs text-[#5B6478]">{items ? count(t) : ""}</span>
               </button>
             ))}

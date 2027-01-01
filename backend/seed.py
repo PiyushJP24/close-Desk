@@ -4,9 +4,10 @@ from datetime import datetime, timedelta, timezone
 
 import bcrypt
 
-from core import db, new_id, now
+from core import db, new_id, now, DEMO_EMAIL, backfill_events
+from milestones import migrate_legacy_payments
 
-DEMO_EMAIL = "demo@signoff.app"
+DEMO_UPI = "demo@closedeskdemo"
 
 
 def ago(**kw) -> str:
@@ -17,14 +18,22 @@ def hash_pw(pw: str) -> str:
     return bcrypt.hashpw(pw.encode(), bcrypt.gensalt()).decode()
 
 
-def demo_payment() -> dict:
-    due = (datetime.now(timezone.utc) + timedelta(days=7)).date().isoformat()
-    return {"amount": 60000, "currency": "INR", "due_date": due, "upi_id": "demo@signoffdemo", "status": "Unpaid",
-            "requested_at": ago(hours=20), "paid_at": None}
+def demo_milestones() -> list:
+    due = lambda d: (datetime.now(timezone.utc) + timedelta(days=d)).date().isoformat()  # noqa: E731
+    return [{"id": new_id(), "label": "50% advance", "amount": 30000, "due_date": due(7), "status": "Unpaid",
+             "paid_at": None, "receipt_no": None},
+            {"id": new_id(), "label": "50% on delivery", "amount": 30000, "due_date": due(30), "status": "Unpaid",
+             "paid_at": None, "receipt_no": None}]
+
+
+async def migrate():
+    await migrate_legacy_payments()
+    await db.proposals.update_many({"upi_id": {"$in": ["demo@signoffdemo", "demo@upi"]}}, {"$set": {"upi_id": DEMO_UPI}})
+    await backfill_events()
 
 
 def demo_reminder() -> dict:
-    return {"text": "Hi Arjun, a quick reminder that the first month's fee of Rs 60,000 is due next week. "
+    return {"text": "Hi Arjun, a quick reminder that the 50% advance of Rs 30,000 is due next week. "
                     "You can pay by UPI from the proposal link. Thanks!", "updated_at": ago(hours=20)}
 
 
@@ -45,7 +54,9 @@ async def reset_demo():
     if user:
         await db.proposals.delete_many({"owner_id": user["id"]})
         await db.proposal_versions.delete_many({"owner_id": user["id"]})
+        await db.proposal_events.delete_many({"owner_id": user["id"]})
     await seed_demo()
+    await migrate()
 
 
 async def seed_demo():
@@ -57,9 +68,6 @@ async def seed_demo():
                 "created_at": now()}
         await db.users.insert_one(dict(user))
     if await db.proposals.count_documents({"owner_id": user["id"]}):
-        await db.proposals.update_one(
-            {"owner_id": user["id"], "client_name": "Northwind Fitness", "status": "Accepted", "payment": None},
-            {"$set": {"payment": demo_payment(), "reminder": demo_reminder()}})
         return
     base = {"owner_id": user["id"], "client_comment": None, "accepted_name": None, "accepted_at": None,
             "last_viewed_at": None, "published_at": None}
@@ -80,7 +88,7 @@ async def seed_demo():
          "scope": ["12 posts per month", "Monthly content calendar", "Community management, weekdays"],
          "timeline": "3-month engagement starting next month", "price": 60000, "currency": "INR",
          "notes": "Billed monthly in advance.", "status": "Accepted", "accepted_name": "Arjun Mehta",
-         "accepted_at": ago(days=1), "published_at": ago(days=6), "payment": demo_payment(),
+         "accepted_at": ago(days=1), "published_at": ago(days=6), "milestones": demo_milestones(), "upi_id": DEMO_UPI,
          "reminder": demo_reminder(), "last_viewed_at": ago(days=1),
          "created_at": ago(days=7), "updated_at": ago(days=6), "last_activity_at": ago(days=1)},
     ]

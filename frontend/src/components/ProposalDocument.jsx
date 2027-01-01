@@ -1,7 +1,7 @@
 import { formatMoney, formatDate } from "../lib/api";
 
 const Section = ({ label, children }) => (
-  <section className="border-t border-[#E4E1D8] py-6">
+  <section className="border-t border-[#E3E6EB] py-6">
     <div className="eyebrow mb-3">{label}</div>
     {children}
   </section>
@@ -14,11 +14,11 @@ export const ProposalDocument = ({ p, children }) => (
         <span>Proposal{p.from_name ? ` from ${p.from_name}` : ""}</span>
         {p.published_at && <span className="num">{formatDate(p.published_at)}</span>}
       </div>
-      <h1 data-testid="doc-title" className="font-serif-doc text-3xl font-semibold leading-tight text-[#14213D] sm:text-4xl">
+      <h1 data-testid="doc-title" className="font-serif-doc text-3xl font-semibold leading-tight text-[#0F1B33] sm:text-4xl">
         {p.title || "Untitled proposal"}
       </h1>
       <p className="mt-3 text-sm text-[#5B6478]">
-        Prepared for <span data-testid="doc-client" className="font-medium text-[#14213D]">{p.client_name || "—"}</span>
+        Prepared for <span data-testid="doc-client" className="font-medium text-[#0F1B33]">{p.client_name || "—"}</span>
       </p>
     </header>
 

@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Copy, Send, Lock, ExternalLink, MessageSquare, Trash2, AlertCircle, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Copy, Send, Lock, ExternalLink, MessageSquare, Trash2, AlertCircle, CheckCircle2, CopyPlus, MessageCircle } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "../components/ui/alert-dialog";
 import { toast } from "sonner";
 import { api, errMsg, copyText, formatDate, timeAgo } from "../lib/api";
@@ -9,7 +9,9 @@ import { StatusBadge } from "../components/StatusBadge";
 import { EditorForm } from "../components/EditorForm";
 import { ProposalDocument } from "../components/ProposalDocument";
 import { Skeleton } from "../components/ui/skeleton";
-import { PaymentPanel, ReminderPanel } from "../components/PaymentPanels";
+import { ReminderPanel } from "../components/PaymentPanels";
+import { MilestonesPanel } from "../components/MilestonesPanel";
+import { Timeline } from "../components/Timeline";
 import { VersionHistory } from "../components/VersionHistory";
 
 const toForm = (p) => ({ title: p.title, client_name: p.client_name, scope: p.scope?.length ? p.scope : [""],
@@ -25,7 +27,7 @@ const missingFields = (d) => [
 const DeleteButton = ({ onConfirm }) => (
   <AlertDialog>
     <AlertDialogTrigger asChild>
-      <button data-testid="editor-delete" aria-label="Delete proposal" className="rounded border border-[#E4E1D8] bg-white px-3 py-2 text-[#A23B2A] hover:bg-[#F8EAE7]"><Trash2 size={15} /></button>
+      <button data-testid="editor-delete" aria-label="Delete proposal" className="rounded-lg border border-[#E3E6EB] bg-white shadow-sm px-3 py-2 text-[#A23B2A] hover:bg-[#F8EAE7]"><Trash2 size={15} /></button>
     </AlertDialogTrigger>
     <AlertDialogContent>
       <AlertDialogHeader>
@@ -41,14 +43,14 @@ const DeleteButton = ({ onConfirm }) => (
 );
 
 const Notice = ({ tone, icon: Icon, testId, children }) => (
-  <div data-testid={testId} className="flex gap-3 rounded-md border p-4 text-sm"
+  <div data-testid={testId} className="flex gap-3 rounded-lg border p-4 text-sm"
     style={{ borderColor: tone + "40", background: tone + "0D", color: tone }}>
-    <Icon size={16} className="mt-0.5 shrink-0" /> <div className="text-[#14213D]">{children}</div>
+    <Icon size={16} className="mt-0.5 shrink-0" /> <div className="text-[#0F1B33]">{children}</div>
   </div>
 );
 
 const Btn = ({ primary, ...props }) => (
-  <button {...props} className={`flex items-center gap-2 rounded px-3.5 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${primary ? "bg-[#0F5C55] text-white hover:bg-[#0c4a45]" : "border border-[#E4E1D8] bg-white text-[#14213D] hover:bg-[#F7F6F2]"}`} />
+  <button {...props} className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${primary ? "bg-[#047857] text-white hover:bg-[#065F46]" : "border border-[#E3E6EB] bg-white text-[#0F1B33] hover:bg-[#F5F6F8]"}`} />
 );
 
 export default function Editor() {
@@ -111,6 +113,19 @@ export default function Editor() {
     } catch (e) { toast.error(errMsg(e)); } finally { setSaving(false); }
   };
 
+  const duplicate = async () => {
+    try {
+      const { data } = await api.post(`/proposals/${id}/duplicate`);
+      setPublished(false); setMissing([]);
+      navigate(`/proposals/${data.id}`); toast.success("Duplicated as a new draft");
+    } catch (e) { toast.error(errMsg(e)); }
+  };
+
+  const shareWhatsApp = () => {
+    const text = `Hi ${p.client_name}, here is the proposal "${p.title}" for your review: ${p.client_url}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+  };
+
   const remove = async () => {
     try { await api.delete(`/proposals/${id}`); toast.success("Proposal deleted"); navigate("/"); }
     catch (e) { toast.error(errMsg(e)); }
@@ -122,9 +137,9 @@ export default function Editor() {
 
   return (
     <AppLayout>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E1D8] bg-white px-5 py-3 sm:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E3E6EB] bg-white px-5 py-3 sm:px-8">
         <div className="flex min-w-0 items-center gap-3">
-          <Link to="/" data-testid="editor-back" className="rounded p-1 text-[#5B6478] hover:bg-[#F1F0EC]"><ArrowLeft size={18} /></Link>
+          <Link to="/" data-testid="editor-back" className="rounded-lg p-1 text-[#5B6478] hover:bg-[#F1F3F5]"><ArrowLeft size={18} /></Link>
           <div className="min-w-0">
             <div className="truncate font-medium" data-testid="editor-heading">{p ? p.title || "New proposal" : "Loading"}</div>
             {p && !isNew && <div className="text-xs text-[#5B6478]">Updated {timeAgo(p.updated_at)}</div>}
@@ -134,12 +149,14 @@ export default function Editor() {
         {p && (
           <div className="flex flex-wrap gap-2">
             {!isNew && !locked && <DeleteButton onConfirm={remove} />}
+            {!isNew && <Btn data-testid="editor-duplicate" onClick={duplicate} title="Duplicate as new draft"><CopyPlus size={15} /> <span className="hidden sm:inline">Duplicate</span></Btn>}
             {!locked && <Btn data-testid="editor-save" onClick={save} disabled={!dirty || saving}>{saving ? "Saving" : "Save"}</Btn>}
             {p.status === "Draft" ? (
               <Btn primary data-testid="editor-publish" onClick={publish} disabled={saving}><Send size={15} /> Publish</Btn>
             ) : (
               <>
-                <Btn data-testid="editor-open-link" onClick={() => window.open(p.client_url, "_blank")}><ExternalLink size={15} /></Btn>
+                <Btn data-testid="editor-open-link" onClick={() => window.open(p.client_url, "_blank")} title="Open client page"><ExternalLink size={15} /></Btn>
+                <Btn data-testid="editor-whatsapp" onClick={shareWhatsApp}><MessageCircle size={15} /> <span className="hidden sm:inline">WhatsApp</span></Btn>
                 <Btn primary data-testid="editor-copy-link" onClick={copyLink}><Copy size={15} /> Copy link</Btn>
               </>
             )}
@@ -154,28 +171,32 @@ export default function Editor() {
           <div className="space-y-4">
             {locked && <Notice tone="#2F6B45" icon={Lock} testId="editor-locked-notice">
               Accepted by <b>{p.accepted_name}</b> on {formatDate(p.accepted_at)}. The content is locked.</Notice>}
-            {locked && <PaymentPanel p={p} onChange={setP} />}
+            {locked && <MilestonesPanel key={p.last_activity_at} p={p} onChange={setP} />}
             {p.status === "Changes Requested" && <Notice tone="#A23B2A" icon={MessageSquare} testId="editor-client-comment">
               <div className="font-medium">Client requested changes</div><p className="mt-1 whitespace-pre-line">{p.client_comment}</p>
               <p className="mt-2 text-xs text-[#5B6478]">Saving an edit updates the client's link and sets the status back to Sent.</p></Notice>}
-            {published && p.status !== "Draft" && <Notice tone="#0F5C55" icon={CheckCircle2} testId="editor-published-notice">
+            {published && p.status !== "Draft" && <Notice tone="#047857" icon={CheckCircle2} testId="editor-published-notice">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span>Published. Copy the link and send it to your client.</span>
-                <Btn primary data-testid="published-copy-link" onClick={copyLink}><Copy size={15} /> Copy link</Btn>
+                <div className="flex gap-2">
+                  <Btn data-testid="published-whatsapp" onClick={shareWhatsApp}><MessageCircle size={15} /> WhatsApp</Btn>
+                  <Btn primary data-testid="published-copy-link" onClick={copyLink}><Copy size={15} /> Copy link</Btn>
+                </div>
               </div></Notice>}
             {missing.length > 0 && p.status === "Draft" && <Notice tone="#A23B2A" icon={AlertCircle} testId="editor-missing-notice">
               <div className="font-medium">Before publishing, add:</div>
               <ul className="mt-1 list-disc pl-5">{missing.map((m) => <li key={m}>{m}</li>)}</ul></Notice>}
             {p.status === "Draft" && <p className="text-xs text-[#5B6478]">Drafts are private. Publish to get a client link.</p>}
-            <div className="rounded-md border border-[#E4E1D8] bg-white p-5">
+            <div className="rounded-lg border border-[#E3E6EB] bg-white shadow-sm p-5">
               <EditorForm form={form} setForm={setForm} disabled={locked} />
             </div>
             {p.status !== "Draft" && <ReminderPanel key={p.reminder?.updated_at || "none"} p={p} onChange={setP} />}
+            {!isNew && <Timeline proposalId={p.id} refreshKey={p.last_activity_at} />}
             {p.status !== "Draft" && <VersionHistory proposalId={p.id} refreshKey={p.updated_at} />}
           </div>
           <div className="lg:sticky lg:top-6 lg:self-start">
             <div className="eyebrow mb-2">Client preview</div>
-            <div data-testid="editor-preview" className="max-h-[calc(100vh-160px)] overflow-auto rounded-md border border-[#E4E1D8]">
+            <div data-testid="editor-preview" className="max-h-[calc(100vh-160px)] overflow-auto rounded-lg border border-[#E3E6EB]">
               <ProposalDocument p={{ ...p, ...payload(form) }} />
             </div>
           </div>

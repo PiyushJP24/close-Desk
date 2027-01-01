@@ -6,6 +6,7 @@ import Editor from "./pages/Editor";
 import ClientPage from "./pages/ClientPage";
 import AuthPage from "./pages/AuthPage";
 import ConnectClaude from "./pages/ConnectClaude";
+import ReceiptPage from "./pages/ReceiptPage";
 
 const Protected = ({ children }) => {
   const { user, loading } = useAuth();
@@ -23,6 +24,7 @@ function App() {
           <Route path="/login" element={<AuthPage mode="login" />} />
           <Route path="/signup" element={<AuthPage mode="signup" />} />
           <Route path="/p/:token" element={<ClientPage />} />
+          <Route path="/p/:token/receipt/:mid" element={<ReceiptPage />} />
           <Route path="/" element={<Protected><Dashboard /></Protected>} />
           <Route path="/proposals/:id" element={<Protected><Editor /></Protected>} />
           <Route path="/connect" element={<Protected><ConnectClaude /></Protected>} />

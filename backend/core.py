@@ -15,6 +15,8 @@ load_dotenv(Path(__file__).parent / ".env")
 client = AsyncIOMotorClient(os.environ["MONGO_URL"])
 db = client[os.environ["DB_NAME"]]
 APP_URL = os.environ["PUBLIC_APP_URL"].rstrip("/")
+API_URL = os.environ["PUBLIC_API_URL"].rstrip("/")
+DEMO_EMAIL = "demo@signoff.app"
 
 DRAFT, SENT, VIEWED, CHANGES, ACCEPTED = "Draft", "Sent", "Viewed", "Changes Requested", "Accepted"
 EDITABLE = ["title", "client_name", "scope", "timeline", "price", "currency", "notes"]
@@ -39,16 +41,39 @@ def new_id() -> str:
     return str(uuid.uuid4())
 
 
-def payment_status(pay: dict) -> str:
-    if pay["status"] == "Paid":
+def milestone_status(m: dict) -> str:
+    if m["status"] == "Paid":
         return "Paid"
-    return "Overdue" if pay["due_date"] < datetime.now(timezone.utc).date().isoformat() else "Unpaid"
+    return "Overdue" if m["due_date"] < datetime.now(timezone.utc).date().isoformat() else "Unpaid"
 
 
 def decorate(p: dict) -> dict:
-    if p.get("payment"):
-        return {**p, "payment": {**p["payment"], "status": payment_status(p["payment"])}}
-    return p
+    ms = p.get("milestones")
+    if not ms:
+        return p
+    ms = [{**m, "status": milestone_status(m)} for m in ms]
+    open_ms = [m for m in ms if m["status"] != "Paid"]
+    status = "Paid" if not open_ms else "Overdue" if any(m["status"] == "Overdue" for m in open_ms) else "Unpaid"
+    summary = {"status": status, "amount": round(sum(m["amount"] for m in open_ms), 2),
+               "paid_amount": round(sum(m["amount"] for m in ms if m["status"] == "Paid"), 2),
+               "total": round(sum(m["amount"] for m in ms), 2), "currency": p["currency"],
+               "upi_id": p.get("upi_id"), "next_due_date": min((m["due_date"] for m in open_ms), default=None),
+               "milestones_paid": len(ms) - len(open_ms), "milestones_count": len(ms)}
+    return {**p, "milestones": ms, "payment": summary}
+
+
+async def log_event(p: dict, type_: str, actor: str, detail: Optional[str] = None, at: Optional[str] = None):
+    await db.proposal_events.insert_one({"id": new_id(), "proposal_id": p["id"], "owner_id": p["owner_id"],
+                                         "type": type_, "actor": actor, "detail": detail, "at": at or now()})
+
+
+async def list_events(owner_id: str, pid: str) -> list:
+    await get_owned(owner_id, pid)
+    return await db.proposal_events.find({"proposal_id": pid, "owner_id": owner_id}, {"_id": 0}).sort("at", 1).to_list(1000)
+
+
+def actor_of(source: str) -> str:
+    return "Claude" if source == "Claude" else "Owner"
 
 
 def with_links(p: dict) -> dict:
@@ -103,7 +128,8 @@ async def list_owned(owner_id: str, status: Optional[str] = None) -> list:
     return await db.proposals.find(q, {"_id": 0}).sort("last_activity_at", -1).to_list(1000)
 
 
-async def create_proposal(owner_id: str, data: dict, publish: bool = False) -> dict:
+async def create_proposal(owner_id: str, data: dict, publish: bool = False, source: str = "Editor",
+                          note: Optional[str] = None) -> dict:
     ts = now()
     doc = {
         "id": new_id(), "owner_id": owner_id,
@@ -122,6 +148,9 @@ async def create_proposal(owner_id: str, data: dict, publish: bool = False) -> d
         check_publishable(doc)
         doc.update(status=SENT, published_at=ts)
     await db.proposals.insert_one(dict(doc))
+    await log_event(doc, "created", actor_of(source), note, ts)
+    if publish:
+        await log_event(doc, "sent", actor_of(source), "Client link published", ts)
     return doc
 
 
@@ -157,12 +186,15 @@ async def update_proposal(owner_id: str, pid: str, data: dict, publish: bool = F
     if not update:
         return p
     update.update(updated_at=ts, last_activity_at=ts)
-    if changes and p["status"] != DRAFT:
-        await save_version(p, changes, source, ts)
     res = await db.proposals.update_one(
         {"id": pid, "status": p["status"], "updated_at": p["updated_at"]}, {"$set": update})
     if not res.modified_count:
         raise HTTPException(409, "This proposal changed while you were editing. Reload to see the latest version.")
+    if changes and p["status"] != DRAFT:
+        await save_version(p, changes, source, ts)
+        await log_event(p, "revised", actor_of(source), "Changed " + ", ".join(changes), ts)
+    if update.get("status") == SENT and p["status"] == DRAFT:
+        await log_event(p, "sent", actor_of(source), "Client link published", ts)
     return {**p, **update}
 
 
@@ -176,8 +208,10 @@ async def get_public(token: str) -> dict:
 def public_view(p: dict, owner: Optional[dict]) -> dict:
     keys = EDITABLE + ["status", "client_comment", "accepted_name", "accepted_at", "published_at", "updated_at"]
     out = {k: p.get(k) for k in keys}
-    out["payment"] = decorate(p).get("payment")
-    out["is_demo"] = (owner or {}).get("email") == "demo@signoff.app"
+    d = decorate(p)
+    out["payment"] = d.get("payment")
+    out["milestones"] = d.get("milestones") or []
+    out["is_demo"] = (owner or {}).get("email") == DEMO_EMAIL
     out["from_name"] = (owner or {}).get("name", "")
     out["from_email"] = (owner or {}).get("email", "")
     return out
@@ -188,3 +222,24 @@ async def save_reminder(owner_id: str, pid: str, text: str) -> dict:
     reminder = {"text": text.strip(), "updated_at": now()}
     await db.proposals.update_one({"id": pid}, {"$set": {"reminder": reminder}})
     return {**p, "reminder": reminder}
+
+
+async def backfill_events():
+    have = set(await db.proposal_events.distinct("proposal_id"))
+    async for p in db.proposals.find({"id": {"$nin": list(have)}}, {"_id": 0}):
+        ev = [("created", "Owner", None, p["created_at"])]
+        if p.get("published_at"):
+            ev.append(("sent", "Owner", "Client link published", p["published_at"]))
+        async for v in db.proposal_versions.find({"proposal_id": p["id"]}, {"_id": 0}):
+            ev.append(("revised", "Claude" if v["source"] == "Claude" else "Owner", "Changed " + ", ".join(v["changed"]), v["created_at"]))
+        if p.get("last_viewed_at"):
+            ev.append(("viewed", "Client", None, p["last_viewed_at"]))
+        if p.get("client_comment"):
+            ev.append(("changes_requested", "Client", p["client_comment"], p.get("last_viewed_at") or p["updated_at"]))
+        if p.get("accepted_at"):
+            ev.append(("accepted", "Client", f"Signed by {p['accepted_name']}", p["accepted_at"]))
+        for m in p.get("milestones") or []:
+            if m.get("paid_at"):
+                ev.append(("paid", "Owner", m["label"], m["paid_at"]))
+        for t, actor, detail, at in ev:
+            await log_event(p, t, actor, detail, at)

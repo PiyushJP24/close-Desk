@@ -17,7 +17,9 @@ from starlette.routing import Route
 import core
 from core import db, ProposalFields
 from mcp_app import mcp, MCPEndpoint
-from seed import seed_demo, hash_pw
+from seed import seed_demo, hash_pw, migrate
+import milestones as ms
+from milestones import MilestonesIn
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -28,6 +30,7 @@ INDEXES = {
     "proposals": [IndexModel([("id", ASCENDING)], unique=True), IndexModel([("public_token", ASCENDING)], unique=True),
                   IndexModel([("owner_id", ASCENDING), ("last_activity_at", ASCENDING)])],
     "proposal_versions": [IndexModel([("proposal_id", ASCENDING), ("version", ASCENDING)], unique=True)],
+    "proposal_events": [IndexModel([("proposal_id", ASCENDING), ("at", ASCENDING)])],
 }
 
 
@@ -43,6 +46,7 @@ async def ensure_indexes():
 async def lifespan(app):
     await ensure_indexes()
     await seed_demo()
+    await migrate()
     async with mcp.session_manager.run():
         yield
     core.client.close()
@@ -75,7 +79,7 @@ async def get_owner(cred: HTTPAuthorizationCredentials = Depends(bearer)) -> dic
 
 def public_user(u: dict) -> dict:
     return {"id": u["id"], "email": u["email"], "name": u["name"], "mcp_key": u["mcp_key"],
-            "mcp_url": f"{core.APP_URL}/api/mcp/{u['mcp_key']}"}
+            "mcp_url": f"{core.API_URL}/api/mcp/{u['mcp_key']}"}
 
 
 class SignupIn(BaseModel):
@@ -130,7 +134,7 @@ class ChangesIn(BaseModel):
 
 @api.get("/")
 async def root():
-    return {"app": "SignOff", "ok": True}
+    return {"app": "CloseDesk", "ok": True}
 
 
 @api.get("/me")
@@ -176,13 +180,8 @@ async def delete_proposal(pid: str, user=Depends(get_owner)):
         raise HTTPException(409, "Accepted proposals cannot be deleted")
     await db.proposals.delete_one({"id": pid, "owner_id": user["id"], "status": {"$ne": core.ACCEPTED}})
     await db.proposal_versions.delete_many({"proposal_id": pid, "owner_id": user["id"]})
+    await db.proposal_events.delete_many({"proposal_id": pid, "owner_id": user["id"]})
     return {"ok": True}
-
-
-class PaymentIn(BaseModel):
-    amount: float = Field(gt=0)
-    due_date: date
-    upi_id: str = Field(pattern=r"^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$")
 
 
 class PaidIn(BaseModel):
@@ -193,32 +192,27 @@ class ReminderIn(BaseModel):
     text: str = Field(max_length=5000)
 
 
-@api.post("/proposals/{pid}/payment")
-async def request_payment(pid: str, body: PaymentIn, user=Depends(get_owner)):
-    p = await core.get_owned(user["id"], pid)
-    if p["status"] != core.ACCEPTED:
-        raise HTTPException(409, "Payment can only be requested on accepted proposals")
-    if p["currency"] != "INR":
-        raise HTTPException(409, "UPI payment requests are only available for INR proposals")
-    if (p.get("payment") or {}).get("status") == "Paid":
-        raise HTTPException(409, "This proposal is already marked as paid")
-    ts = core.now()
-    pay = {"amount": body.amount, "currency": p["currency"], "due_date": body.due_date.isoformat(),
-           "upi_id": body.upi_id.strip(), "status": "Unpaid",
-           "requested_at": (p.get("payment") or {}).get("requested_at", ts), "paid_at": None}
-    await db.proposals.update_one({"id": pid}, {"$set": {"payment": pay, "last_activity_at": ts}})
-    return core.with_links({**p, "payment": pay})
+@api.put("/proposals/{pid}/milestones")
+async def put_milestones(pid: str, body: MilestonesIn, user=Depends(get_owner)):
+    return core.with_links(await ms.set_milestones(user["id"], pid, body.upi_id, body.milestones))
 
 
-@api.post("/proposals/{pid}/payment/status")
-async def set_paid(pid: str, body: PaidIn, user=Depends(get_owner)):
+@api.post("/proposals/{pid}/milestones/{mid}/status")
+async def milestone_status(pid: str, mid: str, body: PaidIn, user=Depends(get_owner)):
+    return core.with_links(await ms.mark_milestone(user["id"], pid, mid, body.paid))
+
+
+@api.get("/proposals/{pid}/timeline")
+async def proposal_timeline(pid: str, user=Depends(get_owner)):
+    return await core.list_events(user["id"], pid)
+
+
+@api.post("/proposals/{pid}/duplicate")
+async def duplicate_proposal(pid: str, user=Depends(get_owner)):
     p = await core.get_owned(user["id"], pid)
-    if not p.get("payment"):
-        raise HTTPException(409, "No payment has been requested yet")
-    ts = core.now()
-    pay = {**p["payment"], "status": "Paid" if body.paid else "Unpaid", "paid_at": ts if body.paid else None}
-    await db.proposals.update_one({"id": pid}, {"$set": {"payment": pay, "last_activity_at": ts}})
-    return core.with_links({**p, "payment": pay})
+    data = {k: p[k] for k in core.EDITABLE}
+    data["title"] = f"{p['title'] or 'Proposal'} (copy)"[:200]
+    return core.with_links(await core.create_proposal(user["id"], data, note=f"Duplicated from \"{p['title']}\""))
 
 
 @api.put("/proposals/{pid}/reminder")
@@ -236,11 +230,24 @@ async def public_get(token: str):
     ts = core.now()
     update = {"last_viewed_at": ts, "last_activity_at": ts}
     await db.proposals.update_one({"id": p["id"]}, {"$set": update})
+    last = p.get("last_viewed_at")
+    if not last or (datetime.fromisoformat(ts) - datetime.fromisoformat(last)).total_seconds() > 3600:
+        await core.log_event(p, "viewed", "Client", None, ts)
     if p["status"] == core.SENT:
         await db.proposals.update_one({"id": p["id"], "status": core.SENT}, {"$set": {"status": core.VIEWED}})
         update["status"] = core.VIEWED
     p.update(update)
     return core.public_view(p, await owner_of(p))
+
+
+@api.get("/public/{token}/receipt/{mid}")
+async def public_receipt(token: str, mid: str):
+    p = await core.get_public(token)
+    view = core.public_view(p, await owner_of(p))
+    m = next((x for x in view["milestones"] if x["id"] == mid and x["status"] == "Paid"), None)
+    if not m:
+        raise HTTPException(404, "Receipt not available")
+    return {**view, "milestone": m}
 
 
 @api.post("/public/{token}/accept")
@@ -257,6 +264,7 @@ async def public_accept(token: str, body: AcceptIn):
         {"$set": update})
     if not res.modified_count:
         raise HTTPException(409, "This proposal was just updated. Please review the latest version before accepting.")
+    await core.log_event(p, "accepted", "Client", f"Signed by {update['accepted_name']}", ts)
     p.update(update)
     return core.public_view(p, await owner_of(p))
 
@@ -272,6 +280,7 @@ async def public_changes(token: str, body: ChangesIn):
         {"id": p["id"], "status": {"$in": [core.SENT, core.VIEWED, core.CHANGES]}}, {"$set": update})
     if not res.modified_count:
         raise HTTPException(409, "This proposal has already been accepted")
+    await core.log_event(p, "changes_requested", "Client", update["client_comment"], ts)
     p.update(update)
     return core.public_view(p, await owner_of(p))
 

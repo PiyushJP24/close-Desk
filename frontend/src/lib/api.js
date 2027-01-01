@@ -13,7 +13,7 @@ api.interceptors.request.use((c) => {
 export const STATUSES = ["Draft", "Sent", "Viewed", "Changes Requested", "Accepted"];
 
 export const STATUS_STYLE = {
-  Draft: { color: "#6B7280", bg: "#F1F0EC" },
+  Draft: { color: "#6B7280", bg: "#F1F3F5" },
   Sent: { color: "#4A6FA5", bg: "#EAF0F7" },
   Viewed: { color: "#B7791F", bg: "#FBF3E4" },
   "Changes Requested": { color: "#A23B2A", bg: "#F8EAE7" },

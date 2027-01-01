@@ -8,13 +8,13 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 
 const STEPS = [
   "Open Claude (claude.ai or the desktop app) and go to Settings, then Connectors.",
-  "Choose Add custom connector. Name it SignOff, paste the URL above and choose \"No sign-in\".",
-  "Save, then enable SignOff in a chat from the tools menu.",
-  "Ask Claude to write a proposal and save it to SignOff. Claude returns the editor and client links.",
+  "Choose Add custom connector. Name it CloseDesk, paste the URL above and choose \"No sign-in\".",
+  "Save, then enable CloseDesk in a chat from the tools menu.",
+  "Ask Claude to write a proposal and save it to CloseDesk. Claude returns the editor and client links.",
 ];
 
 const PROMPTS = [
-  "Write a proposal for Kaveri Handlooms for a 6-week Shopify build, ₹2,40,000, and save it to SignOff.",
+  "Write a proposal for Kaveri Handlooms for a 6-week Shopify build, ₹2,40,000, and save it to CloseDesk.",
   "Which of my proposals need follow-up, and what did clients say?",
   "What did Kaveri Handlooms ask to change? Update the proposal to address it.",
 ];
@@ -37,20 +37,20 @@ export default function ConnectClaude() {
         <div>
           <div className="eyebrow">Integration</div>
           <h1 className="mt-1 text-2xl font-semibold">Connect Claude</h1>
-          <p className="mt-2 text-sm text-[#5B6478]">Add SignOff as a custom connector so Claude can save, update and track your proposals.</p>
+          <p className="mt-2 text-sm text-[#5B6478]">Add CloseDesk as a custom connector so Claude can save, update and track your proposals.</p>
         </div>
 
-        <section className="rounded-md border border-[#E4E1D8] bg-white p-5">
+        <section className="rounded-lg border border-[#E3E6EB] bg-white shadow-sm p-5">
           <div className="eyebrow mb-3">Your personal MCP URL</div>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <code data-testid="mcp-url" className="font-mono-ui min-w-0 flex-1 break-all rounded border border-[#E4E1D8] bg-[#F7F6F2] px-3 py-2.5 text-[13px]">
+            <code data-testid="mcp-url" className="font-mono-ui min-w-0 flex-1 break-all rounded-lg border border-[#E3E6EB] bg-[#F5F6F8] px-3 py-2.5 text-[13px]">
               {show ? user.mcp_url : mask(user.mcp_url)}
             </code>
             <div className="flex gap-2">
               <button data-testid="mcp-url-toggle" onClick={() => setShow(!show)} aria-label="Show URL"
-                className="rounded border border-[#E4E1D8] px-3 hover:bg-[#F7F6F2]">{show ? <EyeOff size={15} /> : <Eye size={15} />}</button>
+                className="rounded-lg border border-[#E3E6EB] px-3 hover:bg-[#F5F6F8]">{show ? <EyeOff size={15} /> : <Eye size={15} />}</button>
               <button data-testid="mcp-url-copy" onClick={copy}
-                className="flex items-center gap-2 rounded bg-[#0F5C55] px-4 py-2 text-sm font-medium text-white hover:bg-[#0c4a45]"><Copy size={15} /> Copy</button>
+                className="flex items-center gap-2 rounded-lg bg-[#047857] px-4 py-2 text-sm font-medium text-white hover:bg-[#065F46]"><Copy size={15} /> Copy</button>
             </div>
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#5B6478]">
@@ -77,7 +77,7 @@ export default function ConnectClaude() {
           <div className="eyebrow mb-3">Steps</div>
           <ol className="space-y-3">
             {STEPS.map((s, i) => (
-              <li key={i} className="flex gap-4 text-sm"><span className="num flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[#E4E1D8] bg-white text-xs font-medium">{i + 1}</span><span className="pt-0.5">{s}</span></li>
+              <li key={i} className="flex gap-4 text-sm"><span className="num flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#E3E6EB] bg-white shadow-sm text-xs font-medium">{i + 1}</span><span className="pt-0.5">{s}</span></li>
             ))}
           </ol>
         </section>
@@ -85,7 +85,7 @@ export default function ConnectClaude() {
         <section>
           <div className="eyebrow mb-3">Try asking Claude</div>
           <div className="space-y-2">
-            {PROMPTS.map((p) => <div key={p} className="rounded border border-[#E4E1D8] bg-white px-4 py-3 text-sm text-[#2B3550]">{p}</div>)}
+            {PROMPTS.map((p) => <div key={p} className="rounded-lg border border-[#E3E6EB] bg-white shadow-sm px-4 py-3 text-sm text-[#2B3550]">{p}</div>)}
           </div>
         </section>
       </div>
