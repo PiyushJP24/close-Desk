@@ -89,7 +89,8 @@ async def mark_milestone(owner_id: str, pid: str, mid: str, paid: bool) -> dict:
 async def migrate_legacy_payments():
     async for p in db.proposals.find({"payment": {"$type": "object"}, "milestones": None}, {"_id": 0}):
         pay = p["payment"]
-        m = {"id": core.new_id(), "label": "Full payment", "amount": pay["amount"], "due_date": pay["due_date"],
+        full = abs(float(pay["amount"]) - float(p["price"])) < 0.005
+        m = {"id": core.new_id(), "label": "Full payment" if full else "Payment", "amount": pay["amount"], "due_date": pay["due_date"],
              "status": pay["status"], "paid_at": pay.get("paid_at"),
              "receipt_no": f"CD-{pay['paid_at'][:4]}-{secrets.token_hex(3).upper()}" if pay["status"] == "Paid" else None}
         await db.proposals.update_one({"id": p["id"]}, {"$set": {"milestones": [m], "upi_id": pay["upi_id"]},

@@ -122,6 +122,7 @@ export default function Editor() {
   };
 
   const shareWhatsApp = () => {
+    if (dirty) { toast.error("Save your changes first, so the client sees the latest version."); return; }
     const text = `Hi ${p.client_name}, here is the proposal "${p.title}" for your review: ${p.client_url}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   };

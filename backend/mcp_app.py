@@ -134,7 +134,7 @@ async def get_pipeline() -> dict:
     for p in items:
         pay = p.get("payment") or {}
         unpaid_amount = pay["amount"] if pay.get("status") in ("Unpaid", "Overdue") else 0
-        rows.append({"unpaid_amount": unpaid_amount, "id": p["id"], "client_name": p["client_name"], "title": p["title"], "status": p["status"],
+        rows.append({"unpaid_amount": unpaid_amount, "overdue_amount": pay.get("overdue_amount", 0), "id": p["id"], "client_name": p["client_name"], "title": p["title"], "status": p["status"],
                      "value": p["price"], "currency": p["currency"], "last_viewed_at": p.get("last_viewed_at"),
                      "client_comment": p.get("client_comment"), "payment_status": pay.get("status"),
                      "next_due_date": pay.get("next_due_date"),
@@ -150,7 +150,7 @@ async def get_pipeline() -> dict:
             "open_pipeline": total(lambda r: r["status"] != core.ACCEPTED),
             "accepted": total(lambda r: r["status"] == core.ACCEPTED),
             "unpaid": total(lambda r: r["unpaid_amount"] > 0, "unpaid_amount"),
-            "overdue": total(lambda r: r["payment_status"] == "Overdue", "unpaid_amount"),
+            "overdue": total(lambda r: r["overdue_amount"] > 0, "overdue_amount"),
         },
         "proposals": rows,
     }

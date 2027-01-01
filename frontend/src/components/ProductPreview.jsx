@@ -48,7 +48,7 @@ export const ProductPreview = () => (
         </div>
       </div>
     </div>
-    <div className="absolute -bottom-10 -right-4 hidden w-64 rounded-lg border border-[#E3E6EB] bg-white p-3 shadow-[0_8px_24px_rgba(15,27,51,0.10)] xl:block">
+    <div className="-mt-6 ml-auto mr-6 hidden w-72 rounded-lg border border-[#E3E6EB] bg-white p-3 shadow-[0_8px_24px_rgba(15,27,51,0.10)] relative xl:block">
       <div className="mb-1 flex items-center justify-between">
         <span className="eyebrow text-[10px]">Payment schedule</span>
         <span className="num text-[11px] text-[#5B6478]">₹30,000 of ₹60,000</span>

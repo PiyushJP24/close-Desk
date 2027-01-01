@@ -1,4 +1,4 @@
-# SignOff — PRD
+# CloseDesk (formerly SignOff) — PRD
 
 ## Problem statement
 A web app where freelancers and small agencies turn proposals Claude writes into client approvals and payments. React + FastAPI + MongoDB, config from env vars (it can be deployed outside Emergent). No AI/LLM features, no email, no payment gateway. Build order: 1 Core + MCP, 2 Users, 3 Payments, 4 Version history.
@@ -34,6 +34,15 @@ A web app where freelancers and small agencies turn proposals Claude writes into
 - Money shows without .00, and counts use singular/plural correctly. The Connect Claude copy and example prompt are updated, and "New proposal" is removed from the sidebar.
 - Saving from the editor sends the revision it loaded, so a stale form cannot overwrite newer changes.
 - Added README.md and `python seed.py reset`.
+
+## Round 4 (Jan 2027)
+- Renamed the app to CloseDesk, including the MCP server name and tool descriptions. The demo UPI ID is now demo@closedeskdemo. The demo login is unchanged (demo@signoff.app).
+- Payment milestones: `milestones[]` plus `upi_id` on each proposal (Accepted, INR only). Amounts must add up to the total. Each milestone gets its own QR code and a receipt page at /p/:token/receipt/:mid. Older single payments are migrated to one "Full payment" milestone.
+- Activity timeline: a proposal_events collection, with existing proposals backfilled.
+- Duplicate a proposal as a new Draft, and Share on WhatsApp.
+- New MCP tools: set_payment_milestones, get_payment_status, get_timeline.
+- Light fintech restyle with an emerald #047857 accent and 8px corners. The login page is a split layout with a product preview.
+- Deployment: removed the @emergentbase packages and the Emergent scripts in index.html. Added vercel.json, render.yaml and the PUBLIC_API_URL env, and rewrote the README for Vercel, Render and Atlas.
 
 ## Backlog (from test report)
 - P1: Revoke sessions on the server at logout; group get_pipeline totals by currency; block or warn on UPI requests for non-INR proposals; conditional writes for payment edits

@@ -51,7 +51,7 @@ export default function ReceiptPage() {
               <div className="mt-6 rounded-lg bg-[#F5F6F8] p-4 text-sm print:border print:border-[#E3E6EB] print:bg-white">
                 <div className="num flex justify-between"><span className="text-[#5B6478]">Proposal total</span><span>{formatMoney(r.payment?.total, r.currency)}</span></div>
                 <div className="num mt-1 flex justify-between"><span className="text-[#5B6478]">Paid to date</span><span>{formatMoney(r.payment?.paid_amount, r.currency)}</span></div>
-                <div className="num mt-1 flex justify-between font-medium"><span>Balance</span><span data-testid="receipt-balance">{formatMoney(r.payment?.amount, r.currency)}</span></div>
+                <div className="num mt-1 flex justify-between font-medium"><span>Balance</span><span data-testid="receipt-balance">{formatMoney(r.payment?.balance, r.currency)}</span></div>
               </div>
               <p className="mt-10 text-center text-xs text-[#5B6478]">Prepared with CloseDesk</p>
             </>

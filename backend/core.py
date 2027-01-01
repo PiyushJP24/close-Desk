@@ -54,9 +54,11 @@ def decorate(p: dict) -> dict:
     ms = [{**m, "status": milestone_status(m)} for m in ms]
     open_ms = [m for m in ms if m["status"] != "Paid"]
     status = "Paid" if not open_ms else "Overdue" if any(m["status"] == "Overdue" for m in open_ms) else "Unpaid"
+    paid_amount = round(sum(m["amount"] for m in ms if m["status"] == "Paid"), 2)
     summary = {"status": status, "amount": round(sum(m["amount"] for m in open_ms), 2),
-               "paid_amount": round(sum(m["amount"] for m in ms if m["status"] == "Paid"), 2),
-               "total": round(sum(m["amount"] for m in ms), 2), "currency": p["currency"],
+               "overdue_amount": round(sum(m["amount"] for m in open_ms if m["status"] == "Overdue"), 2),
+               "paid_amount": paid_amount, "total": round(float(p["price"]), 2),
+               "balance": round(max(float(p["price"]) - paid_amount, 0), 2), "currency": p["currency"],
                "upi_id": p.get("upi_id"), "next_due_date": min((m["due_date"] for m in open_ms), default=None),
                "milestones_paid": len(ms) - len(open_ms), "milestones_count": len(ms)}
     return {**p, "milestones": ms, "payment": summary}

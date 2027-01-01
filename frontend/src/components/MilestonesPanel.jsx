@@ -135,12 +135,12 @@ export const MilestonesPanel = ({ p, onChange }) => {
   return (
     <Panel title="Payments" right={<StatusBadge status={pay.status} testId="payment-status" />}>
       <div className="num flex items-baseline justify-between text-sm">
-        <span data-testid="payment-progress-text"><b>{formatMoney(pay.paid_amount, p.currency)}</b> <span className="text-[#5B6478]">of {formatMoney(pay.total, p.currency)} paid</span></span>
+        <span data-testid="payment-progress-text"><b>{formatMoney(pay.paid_amount, p.currency)}</b> <span className="text-[#5B6478]">of {formatMoney(pay.total, p.currency)} paid</span>{pay.balance > 0 && pay.amount < pay.balance && <span className="ml-2 text-xs text-[#A23B2A]">{formatMoney(pay.balance - pay.amount, p.currency)} not yet scheduled</span>}</span>
         <span className="text-xs text-[#5B6478]">UPI {p.upi_id}</span>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#F1F3F5]"><div className="h-full bg-[#047857] transition-[width] duration-500" style={{ width: `${pct}%` }} /></div>
       <ul className="mt-3">{p.milestones.map((m) => <MilestoneRow key={m.id} m={m} p={p} onMark={mark} />)}</ul>
-      {pay.status !== "Paid" && (
+      {(pay.status !== "Paid" || pay.balance > 0) && (
         <button data-testid="payment-edit" onClick={() => setEditing(true)} className="mt-2 flex items-center gap-1.5 rounded-lg border border-[#E3E6EB] px-3 py-2 text-sm hover:bg-[#F5F6F8]"><Pencil size={13} /> Edit schedule</button>
       )}
     </Panel>
