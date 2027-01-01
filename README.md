@@ -10,7 +10,7 @@ Stack: React (CRA + Tailwind) on Vercel, FastAPI on Render, MongoDB Atlas. The M
 |---|---|---|
 | `MONGO_URL` | `mongodb+srv://user:pass@cluster0.xxxx.mongodb.net/?retryWrites=true&w=majority` | MongoDB Atlas connection string |
 | `DB_NAME` | `closedesk` | Database name |
-| `PUBLIC_APP_URL` | `https://closedesk.vercel.app` | Public frontend URL. Used for editor, client, receipt links |
+| `PUBLIC_APP_URL` | `https://closedesk-sable.vercel.app/` | Public frontend URL. Used for editor, client, receipt links |
 | `PUBLIC_API_URL` | `https://closedesk-api.onrender.com` | Public backend URL. Used for each user's MCP URL |
 | `CORS_ORIGINS` | `https://closedesk.vercel.app` | Allowed browser origins, comma separated |
 | `JWT_SECRET` | long random string | Signs login tokens |
